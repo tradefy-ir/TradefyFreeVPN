@@ -1,28 +1,28 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_v2ray_client/flutter_v2ray.dart';
 import 'package:tradefy_vpn/core/config/app_config.dart';
 import 'package:tradefy_vpn/core/utils/xray_config.dart';
+import 'package:tradefy_vpn/services/windows_xray_backend.dart';
 
 class XrayService {
   static const _sessionChannel = MethodChannel('com.tradefy.tradefy_vpn/session');
 
+  static bool get _isWindows => !kIsWeb && Platform.isWindows;
+
   XrayService() {
-    _client = V2ray(
-      onStatusChanged: (status) {
-        if (_ignoreStatusUpdates) return;
-        final stateChanged = status.state != _status.state;
-        _status = status;
-        if (stateChanged) {
-          statusListenable.value = status;
-        }
-      },
-    );
+    if (_isWindows) {
+      _windows = WindowsXrayBackend(onStatusChanged: _onStatusChanged);
+    } else {
+      _client = V2ray(onStatusChanged: _onStatusChanged);
+    }
   }
 
-  late final V2ray _client;
+  V2ray? _client;
+  WindowsXrayBackend? _windows;
   V2RayStatus _status = V2RayStatus();
   bool _initialized = false;
   bool _ignoreStatusUpdates = false;
@@ -37,12 +37,28 @@ class XrayService {
 
   bool get isConnected => _status.state.toUpperCase() == 'CONNECTED';
 
+  void _onStatusChanged(V2RayStatus status) {
+    if (_ignoreStatusUpdates) return;
+    final changed =
+        status.state != _status.state ||
+        status.uploadSpeed != _status.uploadSpeed ||
+        status.downloadSpeed != _status.downloadSpeed;
+    _status = status;
+    if (changed) {
+      statusListenable.value = status;
+    }
+  }
+
   Future<void> initialize() async {
     if (_initialized) return;
-    await _client.initialize(
-      notificationIconResourceType: 'mipmap',
-      notificationIconResourceName: 'ic_launcher',
-    );
+    if (_isWindows) {
+      await _windows!.initialize();
+    } else {
+      await _client!.initialize(
+        notificationIconResourceType: 'mipmap',
+        notificationIconResourceName: 'ic_launcher',
+      );
+    }
     _initialized = true;
   }
 
@@ -51,9 +67,11 @@ class XrayService {
   Future<int> measureDelay(String configJson) async {
     _beginDelay();
     try {
-      final delay = await _client
-          .getServerDelay(config: configJson, url: AppConfig.delayTestUrl)
-          .timeout(AppConfig.pingTimeout);
+      final delay = _isWindows
+          ? await _windows!.measureDelay(configJson).timeout(AppConfig.pingTimeout)
+          : await _client!
+                .getServerDelay(config: configJson, url: AppConfig.delayTestUrl)
+                .timeout(AppConfig.pingTimeout);
       return delay > 0 ? delay : AppConfig.delayFailureMs;
     } catch (_) {
       return AppConfig.delayFailureMs;
@@ -83,8 +101,9 @@ class XrayService {
     await _delaysIdle!.future;
   }
 
-  Future<bool> requestPermission() {
-    return _client.requestPermission();
+  Future<bool> requestPermission() async {
+    if (_isWindows) return true;
+    return _client!.requestPermission();
   }
 
   Future<bool> start({
@@ -94,9 +113,15 @@ class XrayService {
     await _waitForIdleDelays();
     await _tearDownNative();
     final connected = waitUntilConnected();
-    await _client.startV2Ray(
+    final config = applyVpnRuntimeSettings(configJson);
+    if (_isWindows) {
+      final started = await _windows!.start(remark: remark, configJson: config);
+      if (!started) return false;
+      return await connected;
+    }
+    await _client!.startV2Ray(
       remark: remark,
-      config: applyVpnRuntimeSettings(configJson),
+      config: config,
       blockedApps: null,
       bypassSubnets: null,
       proxyOnly: false,
@@ -131,8 +156,16 @@ class XrayService {
   Future<void> _tearDownNative() async {
     _ignoreStatusUpdates = true;
     _markDisconnected();
+    if (_isWindows) {
+      try {
+        await _windows!.stop();
+      } catch (_) {}
+      _markDisconnected();
+      _ignoreStatusUpdates = false;
+      return;
+    }
     try {
-      await _client.stopV2Ray();
+      await _client!.stopV2Ray();
     } catch (_) {}
     try {
       await _sessionChannel.invokeMethod<void>('resetVpnRuntime');
@@ -149,8 +182,17 @@ class XrayService {
 
   Future<void> stop() async {
     _ignoreStatusUpdates = true;
+    if (_isWindows) {
+      try {
+        await _windows!.stop();
+      } catch (_) {}
+      _markDisconnected();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      _ignoreStatusUpdates = false;
+      return;
+    }
     try {
-      await _client.stopV2Ray();
+      await _client!.stopV2Ray();
     } catch (_) {}
     try {
       await _sessionChannel.invokeMethod<void>('resetVpnRuntime');

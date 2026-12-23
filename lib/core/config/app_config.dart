@@ -2,22 +2,22 @@ class AppConfig {
   AppConfig._();
 
   static const String appName = 'TradefyVPN';
-  static const String nodeDisplayName = 'TradefyVPN';
-  static const String specialNodeDisplayName = 'TradefyVpn';
+  static const String nodeDisplayName = 'Server-';
+  static const String specialNodeDisplayName = 'Server-';
   static const String specialServersTitle = 'Special Servers';
 
   /// Fixed Xray subscription URLs. Add more entries here as needed.
   static const List<String> subscriptionUrls = [
-    'https://dy6n8l2pey3lkuv1w4.chavoshfx.workers.dev/wF74and2hJ_06/sub/raw?app=xray',
-    'https://i294pozd48ks9uci6677m2ju9evv.6uhtrkoq2jsohrw8v6n0emmoq1tf30.workers.dev/LjTgo4B5g_BR/sub/raw?app=xray',
+    'https://panel-silence3.musin-zwunn2.workers.dev/sub?token=bcbb536ecbab2cdd0ccd',
+    'https://panel-silence3.musin-zwunn2.workers.dev/sub?token=f3c3d5610e47a00f7ef8',
   ];
 
   static const String specialSubscriptionUrl =
-      'https://proxy-production-7498.up.railway.app/sub/djMsMiwxNzkwMjAzMjYx.R10Ou51jzF7vC6FomzIXniTCF3O_m7IvnjwXYGMXpWA';
+      '';
 
   static const String adConfigUrl = 'https://tradefy.ir/vpn-ad.json';
-  static const Duration adDuration = Duration(seconds: 15);
-  static const Duration sessionLimit = Duration(hours: 1);
+  static const Duration adDuration = Duration(seconds: 5);
+  static const Duration sessionLimit = Duration(hours: 6);
   static const Duration subscriptionRefreshInterval = Duration(hours: 1);
   static const Duration pingTimeout = Duration(seconds: 12);
   static const Duration tcpProbeTimeout = Duration(seconds: 1);

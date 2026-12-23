@@ -12,7 +12,7 @@ final class SessionNotifier {
     static final int NOTIFICATION_ID = 4102;
     private static final String CHANNEL_ID = "tradefy_session";
     private static final String MESSAGE =
-            "جلسه یک‌ساعته به پایان رسید. برای اتصال دوباره وارد اپ شوید.";
+            "جلسه 6 ساعته به پایان رسید. برای اتصال دوباره وارد اپ شوید.";
 
     private SessionNotifier() {}
 
